@@ -1,0 +1,934 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0e0e12">
+<title>N=1 · 训练与创造</title>
+<script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  :root {
+    --bg: #0e0e12; --card: #1a1a24; --card2: #22222f;
+    --accent: #6c5ce7; --accent2: #a29bfe; --green: #00b894;
+    --orange: #fdcb6e; --red: #ff7675; --text: #eee; --text2: #888;
+    --radius: 16px; --radius-sm: 10px;
+  }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+    background: var(--bg); color: var(--text); min-height: 100vh;
+    padding-bottom: 80px; -webkit-tap-highlight-color: transparent;
+  }
+  .container { max-width: 600px; margin: 0 auto; padding: 16px; }
+
+  /* Auth */
+  .auth-screen { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 80vh; padding: 24px; }
+  .auth-screen h1 { font-size: 32px; font-weight: 700; margin-bottom: 4px; }
+  .auth-screen .sub { color: var(--text2); font-size: 14px; margin-bottom: 32px; }
+  .auth-box { width: 100%; max-width: 360px; }
+  .auth-box .field { margin-bottom: 16px; }
+  .auth-box label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; color: var(--text2); }
+  .auth-box input {
+    width: 100%; padding: 12px 14px; border-radius: var(--radius-sm); border: 1px solid var(--card2);
+    background: var(--card); color: var(--text); font-size: 15px; outline: none; transition: 0.2s;
+  }
+  .auth-box input:focus { border-color: var(--accent); }
+  .auth-btn {
+    width: 100%; padding: 14px; border-radius: var(--radius-sm); border: none;
+    background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #fff;
+    font-size: 15px; font-weight: 600; cursor: pointer; transition: 0.2s; margin-top: 4px;
+  }
+  .auth-btn:hover { opacity: 0.9; }
+  .auth-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .auth-switch { text-align: center; margin-top: 16px; font-size: 13px; color: var(--text2); }
+  .auth-switch a { color: var(--accent2); cursor: pointer; text-decoration: none; }
+  .auth-switch a:hover { text-decoration: underline; }
+  .auth-error { color: var(--red); font-size: 13px; text-align: center; margin-top: 8px; }
+  .auth-success { color: var(--green); font-size: 13px; text-align: center; margin-top: 8px; }
+
+  .header { padding: 20px 0 8px; display: flex; justify-content: space-between; align-items: flex-start; }
+  .header-left h1 { font-size: 26px; font-weight: 700; letter-spacing: -0.5px; }
+  .header-left .sub { color: var(--text2); font-size: 13px; margin-top: 2px; }
+  .header-right { text-align: right; font-size: 12px; color: var(--text2); line-height: 1.5; cursor: pointer; }
+  .header-right:hover .name { color: var(--red); }
+
+  .nav { display: flex; gap: 4px; background: var(--card); border-radius: var(--radius); padding: 4px; margin: 12px 0 16px; }
+  .nav-btn { flex: 1; text-align: center; padding: 10px 0; border: none; background: transparent; color: var(--text2); font-size: 13px; font-weight: 600; border-radius: var(--radius-sm); cursor: pointer; transition: 0.2s; }
+  .nav-btn.active { background: var(--accent); color: #fff; }
+  .nav-btn:hover:not(.active) { background: var(--card2); }
+
+  .section { display: none; }
+  .section.active { display: block; }
+  .app-screen { display: none; }
+  .app-screen.active { display: block; }
+
+  .progress-section { margin: 0 0 16px; }
+  .progress-label { display: flex; justify-content: space-between; font-size: 12px; color: var(--text2); margin-bottom: 5px; }
+  .progress-track { height: 5px; background: var(--card); border-radius: 99px; overflow: hidden; }
+  .progress-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--accent), var(--accent2)); border-radius: 99px; transition: width 0.4s ease; }
+
+  .day-tabs { display: flex; gap: 5px; overflow-x: auto; padding: 0 0 12px; scrollbar-width: none; }
+  .day-tabs::-webkit-scrollbar { display: none; }
+  .day-tab { flex-shrink: 0; padding: 8px 16px; border-radius: 99px; background: var(--card); font-size: 12px; font-weight: 600; border: none; color: var(--text2); cursor: pointer; transition: all 0.2s; white-space: nowrap; }
+  .day-tab:hover { background: var(--card2); }
+  .day-tab.active { background: var(--accent); color: #fff; }
+  .day-tab .badge { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-left: 5px; vertical-align: middle; }
+  .day-tab .badge.done { background: var(--green); }
+  .day-tab .badge.partial { background: var(--orange); }
+
+  .day-header { margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; }
+  .day-header-left h2 { font-size: 18px; font-weight: 700; }
+  .day-header-left .desc { color: var(--text2); font-size: 12px; }
+  .edit-btn { padding: 6px 14px; border-radius: 8px; border: 1px solid var(--accent); background: transparent; color: var(--accent2); font-size: 12px; font-weight: 600; cursor: pointer; transition: 0.2s; }
+  .edit-btn:hover { background: var(--accent); color: #fff; }
+  .edit-btn.active { background: var(--accent); color: #fff; }
+
+  .exercise { background: var(--card); border-radius: var(--radius); padding: 14px; margin-bottom: 8px; transition: all 0.2s; position: relative; }
+  .exercise.done { opacity: 0.6; }
+  .exercise.done .ex-name { text-decoration: line-through; text-decoration-color: var(--green); }
+  .exercise.editing { border: 1px solid var(--accent); }
+  .ex-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+  .ex-info { flex: 1; }
+  .ex-name { font-size: 15px; font-weight: 600; }
+  .ex-name-input { width: 100%; padding: 4px 8px; border-radius: 6px; border: 1px solid var(--card2); background: var(--card2); color: var(--text); font-size: 15px; font-weight: 600; outline: none; }
+  .ex-name-input:focus { border-color: var(--accent); }
+  .ex-detail { color: var(--text2); font-size: 12px; margin-top: 3px; display: flex; flex-wrap: wrap; align-items: center; gap: 3px 10px; }
+  .ex-detail .tag { background: var(--card2); padding: 1px 7px; border-radius: 5px; font-size: 11px; }
+  .ex-detail-input { width: 120px; padding: 2px 6px; border-radius: 5px; border: 1px solid var(--card2); background: var(--card2); color: var(--text); font-size: 12px; outline: none; }
+  .ex-detail-input:focus { border-color: var(--accent); }
+  .ex-notes { font-size: 11px; color: var(--text2); margin-top: 4px; }
+  .ex-notes-input { width: 100%; padding: 4px 8px; border-radius: 6px; border: 1px solid var(--card2); background: var(--card2); color: var(--text2); font-size: 11px; outline: none; margin-top: 4px; }
+  .ex-notes-input:focus { border-color: var(--accent); }
+  .ex-check { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--text2); background: transparent; cursor: pointer; flex-shrink: 0; margin-top: 1px; display: flex; align-items: center; justify-content: center; transition: all 0.2s; font-size: 13px; color: transparent; }
+  .ex-check:hover { border-color: var(--accent); }
+  .ex-check.checked { background: var(--green); border-color: var(--green); color: #fff; }
+  .ex-del { background: transparent; border: none; color: var(--red); font-size: 18px; cursor: pointer; padding: 2px 6px; border-radius: 6px; transition: 0.15s; opacity: 0; flex-shrink: 0; }
+  .editing .ex-del { opacity: 1; }
+  .ex-del:hover { background: var(--red); color: #fff; }
+  .set-rows { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+  .set-dot { width: 34px; height: 34px; border-radius: 9px; background: var(--card2); border: none; color: var(--text2); font-size: 11px; font-weight: 600; cursor: pointer; transition: all 0.15s; display: flex; align-items: center; justify-content: center; flex-direction: column; line-height: 1.1; }
+  .set-dot .snum { font-size: 10px; }
+  .set-dot .swt { font-size: 8px; color: var(--text2); }
+  .set-dot:hover { background: var(--accent); color: #fff; }
+  .set-dot.done { background: var(--green); color: #fff; }
+  .sets-editor { display: flex; align-items: center; gap: 6px; }
+  .sets-editor button { width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--card2); background: transparent; color: var(--text); font-size: 16px; cursor: pointer; transition: 0.15s; display: flex; align-items: center; justify-content: center; }
+  .sets-editor button:hover { border-color: var(--accent); color: var(--accent); }
+  .sets-editor .sval { font-size: 13px; font-weight: 600; min-width: 20px; text-align: center; }
+  .wt-display { font-size: 12px; color: var(--orange); cursor: pointer; padding: 1px 5px; border-radius: 5px; }
+  .wt-display:hover { background: var(--card2); }
+  .wt-edit { display: none; margin-top: 5px; }
+  .wt-edit.show { display: flex; align-items: center; gap: 6px; }
+  .wt-edit input { width: 60px; padding: 5px 8px; border-radius: 7px; border: 1px solid var(--card2); background: var(--card2); color: var(--text); font-size: 13px; text-align: center; outline: none; }
+  .wt-edit input:focus { border-color: var(--accent); }
+  .wt-edit button { padding: 5px 10px; border-radius: 7px; border: none; background: var(--accent); color: #fff; cursor: pointer; font-size: 12px; }
+
+  .add-exercise { margin-top: 12px; padding: 14px; border-radius: var(--radius); border: 2px dashed var(--card2); background: transparent; color: var(--text2); font-size: 14px; cursor: pointer; text-align: center; transition: 0.2s; width: 100%; }
+  .add-exercise:hover { border-color: var(--accent); color: var(--accent2); }
+
+  .timer-bar { display: flex; align-items: center; gap: 8px; padding: 10px 14px; background: var(--card); border-radius: var(--radius); margin-bottom: 10px; }
+  .timer-btn { background: var(--accent); border: none; color: #fff; padding: 5px 12px; border-radius: 7px; font-size: 12px; font-weight: 600; cursor: pointer; transition: 0.15s; }
+  .timer-btn:hover { opacity: 0.85; }
+  .timer-btn.running { background: var(--red); }
+  .timer-display { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; min-width: 36px; }
+  .timer-display.running { color: var(--green); }
+  .timer-presets { display: flex; gap: 4px; margin-left: auto; }
+  .timer-preset { padding: 3px 8px; border-radius: 5px; border: 1px solid var(--card2); background: transparent; color: var(--text2); font-size: 11px; cursor: pointer; transition: 0.15s; }
+  .timer-preset:hover { border-color: var(--accent); color: var(--accent); }
+
+  .feel-grid { display: flex; gap: 8px; margin-bottom: 20px; }
+  .feel-card { flex: 1; padding: 16px 8px; border-radius: var(--radius); background: var(--card); border: 2px solid transparent; text-align: center; cursor: pointer; transition: 0.2s; }
+  .feel-card:hover { border-color: var(--accent2); }
+  .feel-card.selected { border-color: var(--accent); background: var(--card2); }
+  .feel-card .emoji { font-size: 28px; display: block; margin-bottom: 4px; }
+  .feel-card .label { font-size: 12px; color: var(--text2); }
+
+  .input-group { margin-bottom: 16px; }
+  .input-group label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+  .input-group label .sub { font-weight: 400; color: var(--text2); }
+  .input-group textarea { width: 100%; padding: 10px 12px; border-radius: var(--radius-sm); border: 1px solid var(--card2); background: var(--card); color: var(--text); font-size: 14px; resize: vertical; min-height: 60px; font-family: inherit; outline: none; }
+  .input-group textarea:focus { border-color: var(--accent); }
+  .creativity-slider { margin-bottom: 20px; }
+  .creativity-slider label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+  .slider-row { display: flex; align-items: center; gap: 10px; }
+  .slider-row input[type=range] { flex: 1; -webkit-appearance: none; height: 4px; border-radius: 2px; background: var(--card2); outline: none; }
+  .slider-row input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; border-radius: 50%; background: var(--accent); cursor: pointer; }
+  .slider-row .val { font-size: 20px; font-weight: 700; min-width: 36px; text-align: center; }
+  .slider-row .emoji-label { font-size: 18px; }
+  .submit-btn { width: 100%; padding: 14px; border-radius: var(--radius-sm); border: none; background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #fff; font-size: 15px; font-weight: 600; cursor: pointer; transition: 0.2s; }
+  .submit-btn:hover { opacity: 0.9; }
+
+  .chart-box { background: var(--card); border-radius: var(--radius); padding: 16px; margin-bottom: 12px; }
+  .chart-box h3 { font-size: 14px; margin-bottom: 12px; display: flex; align-items: center; gap: 6px; }
+  .chart-box h3 .hint { font-size: 11px; color: var(--text2); font-weight: 400; }
+  .scatter { position: relative; height: 160px; margin: 8px 0 16px; background: var(--card2); border-radius: var(--radius-sm); overflow: hidden; }
+  .scatter-dot { position: absolute; width: 12px; height: 12px; border-radius: 50%; transform: translate(-50%, -50%); transition: 0.3s; cursor: pointer; }
+  .scatter-dot:hover { width: 18px; height: 18px; z-index: 10; }
+  .scatter-label { position: absolute; display: flex; justify-content: space-between; width: 100%; padding: 0 8px; font-size: 10px; color: var(--text2); }
+  .entry-list { margin-top: 8px; }
+  .entry-item { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--card2); }
+  .entry-item:last-child { border-bottom: none; }
+  .entry-date { font-size: 12px; color: var(--text2); min-width: 50px; }
+  .entry-feel { font-size: 16px; }
+  .entry-crea { font-size: 14px; font-weight: 700; min-width: 28px; text-align: center; }
+  .entry-crea-bar { height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--accent), var(--accent2)); transition: width 0.3s; }
+  .entry-note { font-size: 12px; color: var(--text2); flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .weight-graph { margin-top: 12px; }
+  .weight-bar-row { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; }
+  .weight-bar-row .wl { font-size: 11px; color: var(--text2); min-width: 48px; text-align: right; }
+  .weight-bar-row .wb { height: 16px; border-radius: 3px; background: linear-gradient(90deg, var(--accent), var(--accent2)); transition: width 0.5s ease; min-width: 3px; }
+  .weight-bar-row .wv { font-size: 10px; color: var(--text2); padding-left: 3px; }
+  .empty-state { text-align: center; padding: 40px 20px; color: var(--text2); }
+  .empty-state .emoji { font-size: 48px; display: block; margin-bottom: 12px; }
+  .empty-state p { font-size: 14px; line-height: 1.6; }
+
+  .setting-group { margin-bottom: 20px; }
+  .setting-group h3 { font-size: 14px; margin-bottom: 8px; color: var(--text2); }
+  .setting-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--card2); }
+  .setting-row:last-child { border-bottom: none; }
+  .setting-row label { font-size: 14px; }
+  .setting-row .val { color: var(--text2); font-size: 13px; }
+  .setting-row input { width: 70px; padding: 4px 8px; border-radius: 6px; border: 1px solid var(--card2); background: var(--card2); color: var(--text); font-size: 13px; text-align: center; outline: none; }
+  .setting-row input:focus { border-color: var(--accent); }
+  .danger-btn { padding: 10px 16px; border-radius: var(--radius-sm); border: 1px solid var(--red); background: transparent; color: var(--red); font-size: 13px; cursor: pointer; transition: 0.2s; }
+  .danger-btn:hover { background: var(--red); color: #fff; }
+
+  .loading { text-align: center; padding: 40px; color: var(--text2); }
+  .loading .spinner { display: inline-block; width: 24px; height: 24px; border: 3px solid var(--card2); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; margin-bottom: 12px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  @media (max-width:480px) { .container { padding: 12px; } .header h1 { font-size: 22px; } .feel-card { padding: 12px 4px; } .feel-card .emoji { font-size: 24px; } }
+</style>
+</head>
+<body>
+
+<div id="authScreen" class="auth-screen">
+  <h1>N=1</h1>
+  <div class="sub">专属训练计划</div>
+    <div class="auth-box" id="authBox">
+    <form id="authForm" onsubmit="return false;">
+      <div class="field"><label>邮箱</label><input type="email" id="authEmail" placeholder="you@example.com" autocomplete="email"></div>
+      <div class="field"><label>密码</label><input type="password" id="authPassword" placeholder="至少 6 位" autocomplete="current-password"></div>
+      <button class="auth-btn" id="authBtn">登录</button>
+      <div class="auth-switch"><span id="authSwitchText">还没有账号？</span> <a id="authSwitchLink">注册</a></div>
+      <div id="authMsg" class="auth-error"></div>
+    </form>
+  </div>
+</div>
+
+<div id="appScreen" class="app-screen">
+  <div class="container">
+    <div class="header">
+      <div class="header-left">
+        <h1>N=1</h1>
+        <div class="sub" id="profileSub">专属训练计划</div>
+      </div>
+      <div class="header-right" id="logoutBtn"><div class="name">退出</div></div>
+    </div>
+
+    <div id="loadingOverlay" style="display:none;"><div class="loading"><div class="spinner"></div><p>同步数据中…</p></div></div>
+
+    <div class="progress-section">
+      <div class="progress-label"><span id="progLabel">0/0</span><span id="progPct">0%</span></div>
+      <div class="progress-track"><div class="progress-fill" id="progFill"></div></div>
+    </div>
+
+    <div class="nav">
+      <button class="nav-btn active" data-tab="train">训练</button>
+      <button class="nav-btn" data-tab="map">记录</button>
+      <button class="nav-btn" data-tab="insight">洞察</button>
+      <button class="nav-btn" data-tab="me">我</button>
+    </div>
+
+    <div class="section active" id="tab-train">
+      <div class="timer-bar">
+        <span class="timer-display" id="timerDisplay">--</span>
+        <button class="timer-btn" id="timerBtn">休息</button>
+        <div class="timer-presets"><button class="timer-preset" data-t="30">30s</button><button class="timer-preset" data-t="60">60s</button><button class="timer-preset" data-t="90">90s</button></div>
+      </div>
+      <div class="day-tabs" id="dayTabs"></div>
+      <div class="day-header">
+        <div class="day-header-left"><h2 id="dayTitle"></h2><div class="desc" id="dayDesc"></div></div>
+        <button class="edit-btn" id="editBtn">编辑</button>
+      </div>
+      <div id="exerciseList"></div>
+    </div>
+
+    <div class="section" id="tab-map">
+      <div style="margin-bottom:16px;"><h2 style="font-size:20px;font-weight:700;">&#128200; 硬件 → 软件</h2><p style="color:var(--text2);font-size:13px;margin-top:4px;">训练后记录身体感受</p></div>
+      <div id="feelForm">
+        <div class="input-group"><label>今日训练感受</label><div class="feel-grid" id="feelGrid"><div class="feel-card" data-feel="charge"><span class="emoji">&#9889;</span><span class="label">充电</span></div><div class="feel-card" data-feel="steady"><span class="emoji">&#128200;</span><span class="label">平稳</span></div><div class="feel-card" data-feel="drain"><span class="emoji">&#128167;</span><span class="label">消耗</span></div></div></div>
+        <div class="creativity-slider"><label>今日创造力 <span class="sub">1-10</span></label><div class="slider-row"><span class="emoji-label">&#129296;</span><input type="range" id="creaSlider" min="1" max="10" value="6"><span class="val" id="creaVal">6</span><span class="emoji-label">&#128640;</span></div></div>
+        <div class="input-group"><label>备注</label><textarea id="noteInput" placeholder="今天训练后感觉…"></textarea></div>
+        <button class="submit-btn" id="submitMap">记录今天</button>
+      </div>
+    </div>
+
+    <div class="section" id="tab-insight">
+      <div class="chart-box"><h3>&#128202; 硬件 → 软件 关联图 <span class="hint">训练感受 vs 创造力</span></h3><div id="scatterChart" class="scatter"><div class="scatter-label" style="top:-16px;left:8px;justify-content:flex-start;">创造力高</div><div class="scatter-label" style="top:-16px;right:8px;justify-content:flex-end;">创造力低</div><div class="scatter-label" style="bottom:-18px;left:8px;justify-content:flex-start;">消耗</div><div class="scatter-label" style="bottom:-18px;right:8px;justify-content:flex-end;">充电</div></div><div id="scatterDots"></div></div>
+      <div class="chart-box"><h3>&#128201; 训练重量进展</h3><div class="weight-graph" id="weightGraph"></div></div>
+      <div class="chart-box"><h3>&#128214; 历史记录 <span class="hint" id="historyCount"></span></h3><div id="entryList" class="entry-list"></div></div>
+    </div>
+
+    <div class="section" id="tab-me">
+      <div class="chart-box"><h3>&#128221; 个人档案</h3><div class="setting-group"><div class="setting-row"><label>邮箱</label><span class="val" id="meEmail">-</span></div><div class="setting-row"><label>昵称</label><input type="text" id="meName" placeholder="你的名字"><span class="val"></span></div><div class="setting-row"><label>性别</label><select id="meGender" style="padding:4px 8px;border-radius:6px;border:1px solid var(--card2);background:var(--card2);color:var(--text);font-size:13px;outline:none;"><option value="女">女</option><option value="男">男</option><option value="其他">其他</option></select></div><div class="setting-row"><label>年龄</label><input type="number" id="meAge" placeholder="岁" style="width:60px;"></div><div class="setting-row"><label>身高</label><input type="number" id="meHeight" placeholder="cm" style="width:60px;"><span class="val">cm</span></div><div class="setting-row"><label>体重</label><input type="number" id="weightInput" value="57"><span class="val">kg</span></div><div class="setting-row"><label>目标</label><select id="meGoal" style="padding:4px 8px;border-radius:6px;border:1px solid var(--card2);background:var(--card2);color:var(--text);font-size:13px;outline:none;"><option value="增肌">增肌</option><option value="减脂">减脂</option><option value="塑形">塑形</option><option value="保持健康">保持健康</option><option value="提升体能">提升体能</option></select></div></div></div>
+      <div class="chart-box"><h3>&#9888;&#65039; 数据管理</h3><div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="danger-btn" id="exportBtn">导出数据</button><button class="danger-btn" id="resetPlanBtn">重置计划</button></div></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// =========================== SUPABASE INIT ===========================
+const SUPABASE_URL = 'https://psiravtauyozlyqjckum.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_wagzGUBIvDfZS9I9hSPImQ_tozRcWlQ';
+const { createClient } = supabase;
+const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+// =========================== INITIAL PLAN DATA ===========================
+const INITIAL_PLAN = {
+  days: [
+    { id:'mon', label:'一', name:'下肢A', desc:'股四+臀 · 健身房', intensity:'&#9733;&#9733;&#9733;&#9733;', exercises:[
+      { name:'杠铃深蹲', detail:'4×6-8', weight:20, unit:'kg', note:'', sets:4 },
+      { name:'保加利亚分腿蹲', detail:'3×8-10/侧', weight:10, unit:'kg', note:'', sets:3 },
+      { name:'杠铃臀推', detail:'4×10-12', weight:20, unit:'kg', note:'', sets:4 },
+      { name:'腿举机', detail:'3×12-15', weight:25, unit:'kg', note:'', sets:3 },
+      { name:'爬楼梯', detail:'15min', weight:null, unit:'', note:'有氧收尾', sets:1 }
+    ]},
+    { id:'tue', label:'二', name:'上肢推', desc:'胸+肩+三头 · 健身房', intensity:'&#9733;&#9733;&#9733;', exercises:[
+      { name:'杠铃平板卧推', detail:'4×8-10', weight:20, unit:'kg', note:'', sets:4 },
+      { name:'哑铃坐姿推举', detail:'3×10-12', weight:4, unit:'kg', note:'', sets:3 },
+      { name:'侧平举', detail:'4×12-15', weight:2, unit:'kg', note:'', sets:4 },
+      { name:'绳索三头下压', detail:'3×12-15', weight:5, unit:'kg', note:'', sets:3 },
+      { name:'面拉', detail:'3×15', weight:5, unit:'kg', note:'', sets:3 }
+    ]},
+    { id:'wed', label:'三', name:'主动恢复', desc:'核心+爬楼梯 · 居家', intensity:'&#9733;&#9733;', exercises:[
+      { name:'平板支撑', detail:'4×45-60s', weight:null, unit:'', note:'', sets:4 },
+      { name:'死虫式', detail:'3×10-12/侧', weight:null, unit:'', note:'', sets:3 },
+      { name:'侧支撑', detail:'3×30-45s/侧', weight:null, unit:'', note:'', sets:3 },
+      { name:'鸟狗式', detail:'3×10/侧', weight:null, unit:'', note:'', sets:3 },
+      { name:'爬楼梯', detail:'25-30min', weight:null, unit:'', note:'', sets:1 }
+    ]},
+    { id:'thu', label:'四', name:'下肢B', desc:'后链+臀 · 健身房', intensity:'&#9733;&#9733;&#9733;&#9733;', exercises:[
+      { name:'罗马尼亚硬拉', detail:'4×8-10', weight:20, unit:'kg', note:'', sets:4 },
+      { name:'高脚杯深蹲', detail:'3×10-12', weight:8, unit:'kg', note:'壶铃', sets:3 },
+      { name:'哑铃单腿臀桥', detail:'3×12-15/侧', weight:2, unit:'kg', note:'', sets:3 },
+      { name:'器械腿弯举', detail:'3×12-15', weight:15, unit:'kg', note:'', sets:3 },
+      { name:'站姿提踵', detail:'4×15-20', weight:null, unit:'', note:'', sets:4 }
+    ]},
+    { id:'fri', label:'五', name:'上肢拉+核心', desc:'居家', intensity:'&#9733;&#9733;&#9733;', exercises:[
+      { name:'壶铃划船', detail:'4×12-15/侧', weight:8, unit:'kg', note:'', sets:4 },
+      { name:'俯身飞鸟', detail:'4×20', weight:2, unit:'kg', note:'', sets:4 },
+      { name:'壶铃单腿硬拉', detail:'3×12/侧', weight:8, unit:'kg', note:'', sets:3 },
+      { name:'俯卧撑（可跪姿）', detail:'4×力竭', weight:null, unit:'', note:'', sets:4 },
+      { name:'壶铃二头弯举', detail:'3×15/侧', weight:8, unit:'kg', note:'', sets:3 },
+      { name:'平板支撑', detail:'3×45-60s', weight:null, unit:'', note:'', sets:3 }
+    ]}
+  ]
+};
+
+function clonePlan(p) { return JSON.parse(JSON.stringify(p)); }
+function getPlan() { return state.plan; }
+
+// =========================== STATE ===========================
+let state = {
+  plan: clonePlan(INITIAL_PLAN),
+  train: {},
+  map: [],
+  weightLog: [],
+  profile: { weight: 57, name: '', gender: '女', age: '', height: '', goal: '增肌' },
+  user: null
+};
+let syncQueue = [];
+let syncing = false;
+let selectedFeel = null;
+let editMode = false;
+let currentDayIdx = 0;
+let timerInterval = null, timerSeconds = 0, timerRunning = false;
+
+// =========================== AUTH ===========================
+let isSignup = false;
+const authForm = document.getElementById('authForm');
+const authEmail = document.getElementById('authEmail');
+const authPassword = document.getElementById('authPassword');
+const authBtn = document.getElementById('authBtn');
+const authMsg = document.getElementById('authMsg');
+const authSwitchLink = document.getElementById('authSwitchLink');
+const authSwitchText = document.getElementById('authSwitchText');
+
+authSwitchLink.addEventListener('click', () => {
+  isSignup = !isSignup;
+  authBtn.textContent = isSignup ? '注册' : '登录';
+  authSwitchLink.textContent = isSignup ? '登录' : '注册';
+  authSwitchText.textContent = isSignup ? '已有账号？' : '还没有账号？';
+  authMsg.textContent = '';
+});
+
+async function handleAuth() {
+  const email = authEmail.value.trim();
+  const pass = authPassword.value;
+  if (!email || pass.length < 6) { authMsg.textContent = '邮箱和密码（至少6位）'; return; }
+  authBtn.disabled = true;
+  authBtn.textContent = isSignup ? '注册中…' : '登录中…';
+  authMsg.textContent = '';
+  try {
+    if (isSignup) {
+      const { data, error } = await sb.auth.signUp({ email, password: pass });
+      if (error) throw error;
+      if (data?.user?.identities?.length === 0) {
+        authMsg.textContent = '该邮箱已注册，请直接登录';
+      } else {
+        authMsg.className = 'auth-success';
+        authMsg.textContent = '注册成功！请查收确认邮件（可能需要检查垃圾箱）';
+      }
+    } else {
+      const { data, error } = await sb.auth.signInWithPassword({ email, password: pass });
+      if (error) throw error;
+    }
+  } catch (err) {
+    authMsg.className = 'auth-error';
+    if (err.message?.includes('Invalid login')) authMsg.textContent = '邮箱或密码错误';
+    else if (err.message?.includes('Email not confirmed')) authMsg.textContent = '请先确认注册邮件';
+    else authMsg.textContent = err.message || '登录失败';
+  }
+  authBtn.disabled = false;
+  authBtn.textContent = isSignup ? '注册' : '登录';
+}
+
+authForm.addEventListener('submit', (e) => { e.preventDefault(); handleAuth(); });
+authBtn.addEventListener('click', handleAuth);
+
+document.getElementById('logoutBtn').addEventListener('click', async () => {
+  await sb.auth.signOut();
+});
+
+// =========================== DATA LOADING ===========================
+async function loadUserData(userId) {
+  try {
+    // load profile
+    const { data: profile } = await sb.from('profiles').select('*').eq('id', userId).single();
+    if (profile) {
+      state.profile = { ...state.profile, ...profile };
+    }
+    renderProfile();
+
+    // load plan
+    const { data: planRow } = await sb.from('plans').select('plan_data').eq('user_id', userId).single();
+    if (planRow?.plan_data && Object.keys(planRow.plan_data).length > 0) {
+      state.plan = planRow.plan_data;
+    } else {
+      state.plan = clonePlan(INITIAL_PLAN);
+      await sb.from('plans').upsert({ user_id: userId, plan_data: state.plan, updated_at: new Date() });
+    }
+
+    // load train states
+    const { data: trainRows } = await sb.from('train_states').select('*').eq('user_id', userId);
+    state.train = {};
+    state.plan.days.forEach(d => { state.train[d.id] = {}; });
+    (trainRows || []).forEach(r => {
+      if (!state.train[r.day_id]) state.train[r.day_id] = {};
+      state.train[r.day_id][r.exercise_name] = {
+        done: r.done, setsDone: r.sets_done || [], weight: r.weight
+      };
+    });
+
+    // load feel logs
+    const { data: feelRows } = await sb.from('feel_logs').select('*').eq('user_id', userId).order('date', { ascending: false });
+    state.map = (feelRows || []).map(r => ({ date: r.date, time: r.time, feel: r.feel, creativity: r.creativity, note: r.note }));
+
+    // load weight logs
+    const { data: wtRows } = await sb.from('weight_logs').select('*').eq('user_id', userId).order('date', { ascending: true });
+    state.weightLog = (wtRows || []).map(r => ({ name: r.exercise_name, weight: r.weight, unit: r.unit, date: r.date }));
+
+  } catch (err) {
+    console.error('load error:', err);
+  }
+}
+
+async function syncTrainState(dayId, exerciseName, data) {
+  try {
+    await sb.from('train_states').upsert({
+      user_id: state.user.id, day_id: dayId, exercise_name: exerciseName,
+      done: data.done, sets_done: data.setsDone, weight: data.weight, updated_at: new Date()
+    }, { onConflict: 'user_id,day_id,exercise_name' });
+  } catch (err) { console.error('sync train err:', err); }
+}
+
+async function syncPlan() {
+  try {
+    await sb.from('plans').upsert({ user_id: state.user.id, plan_data: state.plan, updated_at: new Date() });
+  } catch (err) { console.error('sync plan err:', err); }
+}
+
+async function syncProfile() {
+  try {
+    const { name, gender, age, height, weight, goal } = state.profile;
+    await sb.from('profiles').upsert({ id: state.user.id, name, gender, age, height, weight, goal });
+  } catch (err) { console.error('sync profile err:', err); }
+}
+
+// =========================== AUTH STATE LISTENER ===========================
+sb.auth.onAuthStateChange(async (event, session) => {
+  if (session?.user) {
+    state.user = session.user;
+    document.getElementById('authScreen').style.display = 'none';
+    document.getElementById('appScreen').classList.add('active');
+    document.getElementById('meEmail').textContent = session.user.email;
+    document.getElementById('loadingOverlay').style.display = '';
+    await loadUserData(session.user.id);
+    document.getElementById('loadingOverlay').style.display = 'none';
+    renderAll();
+  } else {
+    state.user = null;
+    state = { plan: clonePlan(INITIAL_PLAN), train: {}, map: [], weightLog: [], profile: { weight:57, name:'', gender:'女', age:'', height:'', goal:'增肌' }, user: null };
+    document.getElementById('authScreen').style.display = '';
+    document.getElementById('appScreen').classList.remove('active');
+  }
+});
+
+// =========================== TIMER ===========================
+document.querySelectorAll('.timer-preset').forEach(b => {
+  b.addEventListener('click', function() {
+    if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+    timerRunning = true; timerSeconds = parseInt(this.dataset.t);
+    updateTimerDisplay();
+    document.getElementById('timerBtn').textContent = '停止';
+    document.getElementById('timerBtn').classList.add('running');
+    timerInterval = setInterval(() => { timerSeconds--; if (timerSeconds <= 0) { stopTimer(); return; } updateTimerDisplay(); }, 1000);
+  });
+});
+function stopTimer() {
+  if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+  timerRunning = false; timerSeconds = 0;
+  document.getElementById('timerBtn').textContent = '休息';
+  document.getElementById('timerBtn').classList.remove('running');
+  updateTimerDisplay();
+}
+function updateTimerDisplay() {
+  const d = document.getElementById('timerDisplay');
+  d.textContent = timerRunning ? fmtTime(timerSeconds) : '--';
+  d.classList.toggle('running', timerRunning);
+}
+function fmtTime(s) { s = Math.max(0, Math.floor(s)); return Math.floor(s/60) + ':' + String(s%60).padStart(2,'0'); }
+document.getElementById('timerBtn').addEventListener('click', function() {
+  if (timerRunning) { stopTimer(); return; }
+  timerRunning = true; timerSeconds = 60; this.textContent = '停止'; this.classList.add('running'); updateTimerDisplay();
+  timerInterval = setInterval(() => { timerSeconds--; if (timerSeconds <= 0) { stopTimer(); return; } updateTimerDisplay(); }, 1000);
+});
+
+// =========================== NAV ===========================
+document.querySelectorAll('.nav-btn').forEach(b => {
+  b.addEventListener('click', function() {
+    document.querySelectorAll('.nav-btn').forEach(x => x.classList.remove('active'));
+    document.querySelectorAll('.section').forEach(x => x.classList.remove('active'));
+    this.classList.add('active');
+    document.getElementById('tab-' + this.dataset.tab).classList.add('active');
+    if (this.dataset.tab === 'train') renderTrain();
+    if (this.dataset.tab === 'insight') renderInsight();
+    if (this.dataset.tab !== 'train') editMode = false;
+  });
+});
+
+// =========================== EDIT MODE ===========================
+document.getElementById('editBtn').addEventListener('click', function() {
+  editMode = !editMode;
+  this.textContent = editMode ? '完成' : '编辑';
+  this.classList.toggle('active', editMode);
+  renderTrain();
+});
+
+// =========================== RENDER ===========================
+function countDoneDay(dayId) {
+  const day = getPlan().days.find(d => d.id === dayId);
+  if (!day) return { done:0, total:0 };
+  let done = 0, total = day.exercises.length;
+  day.exercises.forEach(ex => { if (state.train[dayId]?.[ex.name]?.done) done++; });
+  return { done, total };
+}
+
+function renderTabs() {
+  const c = document.getElementById('dayTabs'); c.innerHTML = '';
+  const plan = getPlan();
+  plan.days.forEach((day, i) => {
+    const b = document.createElement('button');
+    b.className = 'day-tab' + (i === currentDayIdx ? ' active' : '');
+    const { done, total } = countDoneDay(day.id);
+    let badge = '';
+    if (done === total && total > 0) badge = '<span class="badge done"></span>';
+    else if (done > 0) badge = '<span class="badge partial"></span>';
+    b.innerHTML = '周' + day.label + badge;
+    b.addEventListener('click', () => { currentDayIdx = i; renderTrain(); });
+    c.appendChild(b);
+  });
+}
+
+function renderTrain() {
+  const plan = getPlan();
+  const day = plan.days[currentDayIdx];
+  if (!day) return;
+  document.getElementById('dayTitle').innerHTML = '周' + day.label + ' · ' + day.name;
+  document.getElementById('dayDesc').innerHTML = (day.intensity || '') + ' · ' + (day.desc || '');
+  document.getElementById('editBtn').textContent = editMode ? '完成' : '编辑';
+  document.getElementById('editBtn').classList.toggle('active', editMode);
+
+  const cont = document.getElementById('exerciseList'); cont.innerHTML = '';
+  day.exercises.forEach((ex, exIdx) => {
+    const es = state.train[day.id]?.[ex.name] || { done:false, setsDone:[], weight:ex.weight };
+    const card = document.createElement('div');
+    card.className = 'exercise' + (es.done ? ' done' : '') + (editMode ? ' editing' : '');
+
+    const top = document.createElement('div'); top.className = 'ex-top';
+    const info = document.createElement('div'); info.className = 'ex-info';
+
+    if (editMode) {
+      const ne = document.createElement('input');
+      ne.className = 'ex-name-input'; ne.value = ex.name;
+      ne.addEventListener('change', function() {
+        const oldName = ex.name; const newName = this.value.trim() || oldName;
+        ex.name = newName;
+        if (state.train[day.id]?.[oldName]) { state.train[day.id][newName] = state.train[day.id][oldName]; delete state.train[day.id][oldName]; }
+        syncPlan(); renderTrain();
+      });
+      info.appendChild(ne);
+
+      const det = document.createElement('div'); det.className = 'ex-detail';
+      const inp = document.createElement('input');
+      inp.className = 'ex-detail-input'; inp.value = ex.detail;
+      inp.addEventListener('change', function() { ex.detail = this.value; syncPlan(); });
+      det.appendChild(inp);
+
+      const currentWt = state.train[day.id]?.[ex.name]?.weight;
+      const displayWt = (currentWt !== undefined && currentWt !== null) ? currentWt : ex.weight;
+      if (ex.weight !== null || displayWt !== null) {
+        const wl = document.createElement('span'); wl.style.cssText = 'color:var(--text2);font-size:12px;'; wl.textContent = '重量:'; det.appendChild(wl);
+        const wi = document.createElement('input');
+        wi.type = 'number'; wi.style.cssText = 'width:55px;padding:2px 6px;border-radius:5px;border:1px solid var(--card2);background:var(--card2);color:var(--text);font-size:12px;outline:none;';
+        wi.value = displayWt || 0;
+        wi.addEventListener('change', function() {
+          const v = parseFloat(this.value);
+          if (!isNaN(v) && v >= 0) {
+            ex.weight = Math.round(v*10)/10;
+            if (!state.train[day.id]) state.train[day.id] = {};
+            if (!state.train[day.id][ex.name]) state.train[day.id][ex.name] = { done:false, setsDone:new Array(ex.sets).fill(false), weight:ex.weight };
+            state.train[day.id][ex.name].weight = ex.weight;
+            logWeight(ex.name, ex.weight, ex.unit);
+            syncPlan(); syncTrainState(day.id, ex.name, state.train[day.id][ex.name]);
+          }
+        });
+        det.appendChild(wi);
+        const wu = document.createElement('span'); wu.style.cssText = 'color:var(--text2);font-size:12px;'; wu.textContent = ex.unit || 'kg'; det.appendChild(wu);
+      } else {
+        const addWt = document.createElement('span');
+        addWt.style.cssText = 'color:var(--accent2);font-size:12px;cursor:pointer;';
+        addWt.textContent = '+ 重量';
+        addWt.addEventListener('click', () => { ex.weight = 0; ex.unit = 'kg'; logWeight(ex.name, 0, 'kg'); syncPlan(); renderTrain(); });
+        det.appendChild(addWt);
+      }
+      info.appendChild(det);
+      top.appendChild(info);
+
+      const sr = document.createElement('div'); sr.className = 'set-rows';
+      const sed = document.createElement('div'); sed.className = 'sets-editor';
+      const minus = document.createElement('button'); minus.textContent = '−';
+      minus.addEventListener('click', () => {
+        if (ex.sets <= 1) return; ex.sets--;
+        if (state.train[day.id]?.[ex.name]) delete state.train[day.id][ex.name];
+        syncPlan(); renderTrain();
+      });
+      const sval = document.createElement('span'); sval.className = 'sval'; sval.textContent = ex.sets + '组';
+      const plus = document.createElement('button'); plus.textContent = '+';
+      plus.addEventListener('click', () => { ex.sets++; syncPlan(); renderTrain(); });
+      sed.appendChild(minus); sed.appendChild(sval); sed.appendChild(plus); sr.appendChild(sed);
+      card.appendChild(sr);
+
+      const ni = document.createElement('input');
+      ni.className = 'ex-notes-input'; ni.placeholder = '备注'; ni.value = ex.note || '';
+      ni.addEventListener('change', function() { ex.note = this.value; syncPlan(); });
+      card.appendChild(ni);
+    } else {
+      const ne = document.createElement('div'); ne.className = 'ex-name'; ne.textContent = ex.name; info.appendChild(ne);
+      const det = document.createElement('div'); det.className = 'ex-detail';
+      det.innerHTML = '<span class="tag">' + ex.detail + '</span>';
+      if (ex.weight !== null) {
+        const cw = (es.weight !== undefined && es.weight !== null) ? es.weight : ex.weight;
+        const ws = document.createElement('span'); ws.className = 'wt-display';
+        ws.textContent = (cw||0) + (ex.unit||'kg');
+        ws.addEventListener('click', e => {
+          e.stopPropagation();
+          const ed = card.querySelector('.wt-edit'); ed.classList.toggle('show');
+          if (ed.classList.contains('show')) { const inp = ed.querySelector('input'); if(inp){ inp.value=cw||''; inp.focus(); inp.select(); } }
+        });
+        det.appendChild(ws);
+        const wted = document.createElement('div'); wted.className = 'wt-edit';
+        const inp = document.createElement('input'); inp.type='number'; inp.placeholder='kg';
+        const ok = document.createElement('button'); ok.textContent='确定';
+        ok.addEventListener('click', () => {
+          let v = parseFloat(inp.value); if (isNaN(v) || v < 0) v = ex.weight;
+          v = Math.round(v*10)/10;
+          if (!state.train[day.id]) state.train[day.id] = {};
+          if (!state.train[day.id][ex.name]) state.train[day.id][ex.name] = { done:false, setsDone:new Array(ex.sets).fill(false), weight:ex.weight };
+          state.train[day.id][ex.name].weight = v;
+          logWeight(ex.name, v, ex.unit);
+          syncTrainState(day.id, ex.name, state.train[day.id][ex.name]);
+          renderTrain(); renderProgress();
+        });
+        wted.appendChild(inp); wted.appendChild(ok); info.appendChild(wted);
+      }
+      if (ex.note) { const ne2 = document.createElement('div'); ne2.className = 'ex-notes'; ne2.textContent = ex.note; info.appendChild(ne2); }
+      top.appendChild(info);
+
+      const cb = document.createElement('button');
+      cb.className = 'ex-check' + (es.done?' checked':'');
+      cb.innerHTML = es.done ? '&#10003;' : '';
+      cb.addEventListener('click', () => {
+        if (!state.train[day.id]) state.train[day.id] = {};
+        if (!state.train[day.id][ex.name]) state.train[day.id][ex.name] = { done:false, setsDone:new Array(ex.sets).fill(false), weight:ex.weight };
+        state.train[day.id][ex.name].done = !state.train[day.id][ex.name].done;
+        syncTrainState(day.id, ex.name, state.train[day.id][ex.name]);
+        renderTrain(); renderProgress();
+      });
+      top.appendChild(cb); card.appendChild(top);
+
+      if (ex.sets > 1) {
+        const sr = document.createElement('div'); sr.className = 'set-rows';
+        const da = es.setsDone || new Array(ex.sets).fill(false);
+        for (let s = 0; s < ex.sets; s++) {
+          const dot = document.createElement('button');
+          dot.className = 'set-dot' + (da[s] ? ' done' : '');
+          const cw = (es.weight !== undefined && es.weight !== null) ? es.weight : ex.weight;
+          dot.innerHTML = '<span class="snum">'+(s+1)+'</span>' + (cw ? '<span class="swt">'+Math.round(cw)+ex.unit+'</span>' : '');
+          dot.addEventListener('click', (idx => () => {
+            if (!state.train[day.id]) state.train[day.id] = {};
+            if (!state.train[day.id][ex.name]) state.train[day.id][ex.name] = { done:false, setsDone:new Array(ex.sets).fill(false), weight:ex.weight };
+            state.train[day.id][ex.name].setsDone[idx] = !state.train[day.id][ex.name].setsDone[idx];
+            syncTrainState(day.id, ex.name, state.train[day.id][ex.name]);
+            renderTrain(); renderProgress();
+          })(s));
+          sr.appendChild(dot);
+        }
+        card.appendChild(sr);
+      }
+    }
+
+    if (editMode) {
+      const delBtn = document.createElement('button'); delBtn.className = 'ex-del'; delBtn.textContent = '✕';
+      delBtn.addEventListener('click', () => {
+        if (!confirm('删除「' + ex.name + '」？')) return;
+        day.exercises.splice(exIdx, 1);
+        if (state.train[day.id]) delete state.train[day.id][ex.name];
+        syncPlan();
+        renderTrain(); renderProgress();
+      });
+      top.appendChild(delBtn);
+      card.appendChild(top);
+    }
+    cont.appendChild(card);
+  });
+
+  if (editMode) {
+    const addBtn = document.createElement('button');
+    addBtn.className = 'add-exercise'; addBtn.textContent = '+ 添加动作';
+    addBtn.addEventListener('click', () => {
+      day.exercises.push({ name:'新动作', detail:'3×10', weight:null, unit:'kg', note:'', sets:3 });
+      syncPlan();
+      renderTrain();
+    });
+    cont.appendChild(addBtn);
+  }
+  renderTabs();
+}
+
+function renderProgress() {
+  let done = 0, total = 0;
+  getPlan().days.forEach(d => { d.exercises.forEach(e => { total++; if (state.train[d.id]?.[e.name]?.done) done++; }); });
+  document.getElementById('progLabel').textContent = '总完成 ' + done + '/' + total;
+  const pct = total > 0 ? Math.round(done/total*100) : 0;
+  document.getElementById('progPct').textContent = pct + '%';
+  document.getElementById('progFill').style.width = pct + '%';
+}
+
+// =========================== MAP ===========================
+document.getElementById('creaSlider').addEventListener('input', function() { document.getElementById('creaVal').textContent = this.value; });
+document.querySelectorAll('.feel-card').forEach(c => {
+  c.addEventListener('click', function() {
+    document.querySelectorAll('.feel-card').forEach(x => x.classList.remove('selected'));
+    this.classList.add('selected'); selectedFeel = this.dataset.feel;
+  });
+});
+
+document.getElementById('submitMap').addEventListener('click', async function() {
+  if (!selectedFeel) { alert('请选择训练感受'); return; }
+  const entry = {
+    date: new Date().toISOString().split('T')[0],
+    time: new Date().toLocaleTimeString('zh-CN', {hour:'2-digit',minute:'2-digit'}),
+    feel: selectedFeel,
+    creativity: parseInt(document.getElementById('creaSlider').value),
+    note: document.getElementById('noteInput').value.trim()
+  };
+  state.map.push(entry);
+  try {
+    await sb.from('feel_logs').insert({ user_id: state.user.id, ...entry });
+  } catch (err) { console.error('sync feel err:', err); }
+  document.querySelectorAll('.feel-card').forEach(x => x.classList.remove('selected'));
+  selectedFeel = null;
+  document.getElementById('creaSlider').value = 6;
+  document.getElementById('creaVal').textContent = '6';
+  document.getElementById('noteInput').value = '';
+  alert('已记录！');
+});
+
+// =========================== LOG WEIGHT ===========================
+function logWeight(name, weight, unit) {
+  state.weightLog.push({ name, weight, unit: unit || 'kg', date: new Date().toISOString().split('T')[0] });
+  if (state.user) {
+    sb.from('weight_logs').insert({ user_id: state.user.id, exercise_name: name, weight, unit: unit || 'kg', date: new Date().toISOString().split('T')[0] }).catch(e => console.error('sync wt err:', e));
+  }
+}
+
+// =========================== INSIGHT ===========================
+function renderInsight() {
+  renderScatter(); renderEntries(); renderWeightProgress();
+}
+
+function renderScatter() {
+  const dotContainer = document.getElementById('scatterDots'); dotContainer.innerHTML = '';
+  const entries = state.map;
+  if (entries.length < 2) {
+    dotContainer.innerHTML = '<div class="empty-state"><span class="emoji">&#128202;</span><p>至少需要 2 条记录才能看到关联</p></div>'; return;
+  }
+  const feelMap = { charge: 1, steady: 0.5, drain: 0 };
+  const rect = document.getElementById('scatterChart').getBoundingClientRect();
+  const w = rect.width - 24 || 500; const h = 160;
+  const dots = entries.map(e => ({
+    x: (feelMap[e.feel] ?? 0.5) * (w - 24) + 12,
+    y: (1 - e.creativity / 10) * (h - 24) + 12,
+    feel: e.feel, crea: e.creativity, date: e.date, note: e.note || ''
+  }));
+  const colors = { charge: 'var(--green)', steady: 'var(--orange)', drain: 'var(--red)' };
+  dots.forEach(d => {
+    const el = document.createElement('div'); el.className = 'scatter-dot';
+    el.style.background = colors[d.feel] || 'var(--accent)'; el.style.left = d.x + 'px'; el.style.top = d.y + 'px';
+    el.title = d.date + ' | 创造力: ' + d.crea + '/10' + (d.note ? ' | ' + d.note : '');
+    dotContainer.appendChild(el);
+  });
+}
+
+function renderEntries() {
+  const container = document.getElementById('entryList');
+  const count = document.getElementById('historyCount');
+  const entries = [...state.map].reverse();
+  if (entries.length === 0) { container.innerHTML = '<div class="empty-state"><span class="emoji">&#128221;</span><p>还没有记录</p></div>'; count.textContent = ''; return; }
+  count.textContent = '共 ' + entries.length + ' 条';
+  const feelEmoji = { charge:'&#9889;', steady:'&#128200;', drain:'&#128167;' };
+  container.innerHTML = entries.map(e => '<div class="entry-item"><span class="entry-date">'+e.date.slice(5)+'</span><span class="entry-feel">'+(feelEmoji[e.feel]||'&#128200;')+'</span><span class="entry-crea">'+e.creativity+'</span><div style="flex:1;max-width:60px;"><div class="entry-crea-bar" style="width:'+(e.creativity*10)+'%"></div></div><span class="entry-note">'+(e.note||'')+'</span></div>').join('');
+}
+
+function renderWeightProgress() {
+  const container = document.getElementById('weightGraph');
+  const log = state.weightLog || [];
+  const lifts = [{ key:'杠铃深蹲', label:'深蹲' }, { key:'杠铃平板卧推', label:'卧推' }, { key:'罗马尼亚硬拉', label:'硬拉' }, { key:'杠铃臀推', label:'臀推' }];
+  const plan = getPlan();
+  let overviewHtml = '';
+  lifts.forEach(({ key, label }) => {
+    for (const day of plan.days) {
+      const ex = day.exercises.find(e => e.name === key);
+      if (ex) {
+        const es = state.train[day.id]?.[ex.name];
+        const wt = (es && es.weight !== undefined && es.weight !== null) ? es.weight : ex.weight;
+        const dw = ex.weight || 1;
+        const pct = Math.min(100, Math.round(wt / (dw * 3) * 100));
+        overviewHtml += '<div class="weight-bar-row"><span class="wl">'+label+'</span><span class="wb" style="width:'+pct+'%"></span><span class="wv">'+(wt||0)+'kg</span></div>';
+        break;
+      }
+    }
+  });
+
+  let chartHtml = '<div style="margin-top:14px;padding-top:14px;border-top:1px solid var(--card2);"><div style="font-size:13px;font-weight:600;margin-bottom:10px;">&#128197; 重量变化趋势</div>';
+  lifts.forEach(({ key, label }) => {
+    const entries = log.filter(e => e.name === key).sort((a, b) => a.date.localeCompare(b.date));
+    const dedup = []; const seen = {};
+    entries.forEach(e => { seen[e.date] = e; });
+    Object.keys(seen).sort().forEach(d => dedup.push(seen[d]));
+    if (dedup.length < 2) {
+      chartHtml += '<div style="font-size:12px;color:var(--text2);margin-bottom:8px;padding:6px 0;">'+label+'：'+(dedup.length===1?'1 条记录，再记录几次看趋势':'暂无历史')+'</div>';
+      return;
+    }
+    const maxWt = Math.max(...dedup.map(e => e.weight), 1);
+    chartHtml += '<div style="margin-bottom:12px;"><div style="font-size:12px;font-weight:600;margin-bottom:4px;">'+label+'</div><div style="display:flex;align-items:flex-end;gap:3px;height:60px;padding:4px 0;">';
+    dedup.forEach((e, i) => {
+      const h = Math.max(4, Math.round(e.weight / maxWt * 52));
+      const color = i === dedup.length - 1 ? 'var(--accent2)' : 'var(--accent)';
+      chartHtml += '<div style="flex:1;display:flex;flex-direction:column;align-items:center;"><div style="width:100%;height:'+h+'px;background:'+color+';border-radius:3px 3px 0 0;min-height:4px;" title="'+e.date+': '+e.weight+'kg"></div>';
+      if (i === 0 || i === dedup.length - 1 || i % 3 === 0) chartHtml += '<span style="font-size:9px;color:var(--text2);margin-top:2px;transform:rotate(-45deg);white-space:nowrap;">'+e.date.slice(5)+'</span>';
+      else chartHtml += '<span style="height:13px;"></span>';
+      chartHtml += '</div>';
+    });
+    chartHtml += '</div><div style="font-size:11px;color:var(--text2);">'+dedup[0].weight+'kg → '+dedup[dedup.length-1].weight+'kg</div></div>';
+  });
+  chartHtml += '</div>';
+  container.innerHTML = overviewHtml + chartHtml;
+}
+
+// =========================== ME ===========================
+function renderProfile() {
+  const p = state.profile;
+  document.getElementById('meName').value = p.name || '';
+  document.getElementById('meGender').value = p.gender || '女';
+  document.getElementById('meAge').value = p.age || '';
+  document.getElementById('meHeight').value = p.height || '';
+  document.getElementById('weightInput').value = p.weight || 57;
+  document.getElementById('meGoal').value = p.goal || '增肌';
+  document.getElementById('meEmail').textContent = state.user?.email || '-';
+  // update header
+  const headerName = document.querySelector('.header-right .name');
+  headerName.textContent = p.name || '退出';
+  // header subtitle
+  const sub = document.getElementById('profileSub');
+  if (p.name) {
+    const parts = [];
+    if (p.age) parts.push(p.age + '岁');
+    if (p.height) parts.push(p.height + 'cm');
+    if (p.weight) parts.push(p.weight + 'kg');
+    if (p.goal) parts.push(p.goal);
+    sub.textContent = parts.join(' · ');
+  } else {
+    sub.textContent = '专属训练计划';
+  }
+}
+
+document.getElementById('meName').addEventListener('change', function() { state.profile.name = this.value; syncProfile(); renderProfile(); });
+document.getElementById('meGender').addEventListener('change', function() { state.profile.gender = this.value; syncProfile(); renderProfile(); });
+document.getElementById('meAge').addEventListener('change', function() { state.profile.age = this.value; syncProfile(); renderProfile(); });
+document.getElementById('meHeight').addEventListener('change', function() { state.profile.height = this.value; syncProfile(); renderProfile(); });
+document.getElementById('weightInput').addEventListener('change', function() {
+  state.profile.weight = parseFloat(this.value) || 57;
+  syncProfile();
+});
+document.getElementById('meGoal').addEventListener('change', function() { state.profile.goal = this.value; syncProfile(); renderProfile(); });
+
+document.getElementById('resetPlanBtn').addEventListener('click', function() {
+  if (!confirm('确定重置计划？')) return;
+  state.plan = clonePlan(INITIAL_PLAN);
+  state.plan.days.forEach(d => { state.train[d.id] = {}; d.exercises.forEach(e => { state.train[d.id][e.name] = { done:false, setsDone:new Array(e.sets).fill(false), weight:e.weight }; }); });
+  syncPlan();
+  renderTrain(); renderProgress();
+});
+
+document.getElementById('exportBtn').addEventListener('click', function() {
+  const blob = new Blob([JSON.stringify(state, null, 2)], {type:'application/json'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = 'n1-training-data-' + new Date().toISOString().split('T')[0] + '.json';
+  a.click();
+});
+
+// =========================== INIT ===========================
+function renderAll() {
+  currentDayIdx = (() => { const m={1:0,2:1,3:2,4:3,5:4}; return m[new Date().getDay()] ?? 0; })();
+  editMode = false;
+  renderProfile();
+  renderTrain(); renderProgress();
+}
+</script>
+</body>
+</html>
